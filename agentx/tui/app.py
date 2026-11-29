@@ -3,16 +3,18 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime
 
 from rich.markdown import Markdown
 from rich.markup import escape
 from rich.panel import Panel
 from rich.table import Table
+from rich.text import Text
 from textual import work
 from textual.app import App, ComposeResult
 from textual.containers import Horizontal, Vertical
 from textual.screen import ModalScreen
-from textual.widgets import Button, DataTable, Footer, Header, Input, Label, RichLog, Static
+from textual.widgets import Button, DataTable, Input, Label, RichLog, Static
 
 from agentx import __version__
 from agentx.ai.router import close_ai, init_ai
@@ -27,14 +29,38 @@ from agentx.recon.pipeline import recon_pipeline
 from agentx.reporting.generator import report_generator
 from agentx.skills.registry import skill_registry
 from agentx.tools.local_tools import load_local_tools
+from agentx.tui.theme import (
+    ACCENT,
+    ACCENT_DARK,
+    BG,
+    BORDER,
+    FINDINGS_MIN_HEIGHT,
+    FOOTER_HEIGHT,
+    HEADER_HEIGHT,
+    MUTED,
+    NARROW_WIDTH,
+    PROMPT_HEIGHT,
+    SIDEBAR_WIDTH,
+    SKILLS_MAX_HEIGHT,
+    SKILLS_PREVIEW,
+    STATUS_MAX_HEIGHT,
+    TEXT,
+    TOOLS_MAX_HEIGHT,
+)
 
-BANNER = r"""
-   _                    _  __  __
-  /_\  __ _ ___ _ _  | |_\ \/ /
- / _ \/ _` / -_) ' \ |  _|\  /
-/_/ \_\__, \___|_||_| \__|/_/
-      |___/
-"""
+TAGLINE = "PENTEST  •  BUG BOUNTY  •  CYBER SECURITY"
+
+# Keep legacy markup in command output, but repaint it with the reference palette.
+_MARKUP_REMAP = {
+    "[green]": f"[{TEXT}]",
+    "[/green]": "[/]",
+    "[yellow]": "[#FFB000]",
+    "[/yellow]": "[/]",
+    "[red]": f"[{ACCENT}]",
+    "[/red]": "[/]",
+    "[dim]": f"[{MUTED}]",
+    "[/dim]": "[/]",
+}
 
 SLASH_HELP = (
     "[bold]Slash commands[/bold]\n"
@@ -94,35 +120,100 @@ class AgentXTui(App):
     TITLE = "AgentX"
     SUB_TITLE = f"v{__version__}"
 
-    CSS = """
-    Screen { layout: vertical; }
-    #body { height: 1fr; }
-    #main { width: 3fr; height: 1fr; }
-    #sidebar {
-        width: 38;
-        height: 1fr;
-        border-left: solid $panel;
+    CSS = f"""
+    $bg: {BG};
+    $line: {BORDER};
+    $ink: {TEXT};
+    $mute: {MUTED};
+    $accent: {ACCENT};
+    $accent-dark: {ACCENT_DARK};
+
+    Screen {{ layout: vertical; background: $bg; color: $ink; }}
+    Screen.narrow #sidebar {{ display: none; }}
+
+    #topbar {{
+        height: {HEADER_HEIGHT};
+        background: $bg;
+        border-bottom: solid $accent;
         padding: 0 1;
-    }
-    #chat { height: 1fr; border: solid $panel; padding: 0 1; }
-    #prompt { border: tall $accent; }
-    #status { height: auto; margin-bottom: 1; }
-    #findings { height: 1fr; }
-    PermissionScreen {
+    }}
+    #brand {{ width: 1fr; }}
+    #clock {{ width: auto; }}
+
+    #body {{ height: 1fr; }}
+    #main {{ width: 1fr; }}
+    #chat {{
+        height: 1fr;
+        background: $bg;
+        color: $ink;
+        padding: 0 1;
+        scrollbar-background: $bg;
+        scrollbar-color: $mute;
+        scrollbar-color-hover: $accent;
+    }}
+    #promptrow {{ height: {PROMPT_HEIGHT}; padding: 0 1; }}
+    #chev {{ width: 2; color: $accent; text-style: bold; }}
+    #prompt {{
+        height: 1;
+        background: $bg;
+        color: $ink;
+        border: none;
+        padding: 0;
+    }}
+    #prompt:focus {{ border: none; }}
+    Input > .input--placeholder {{ color: $mute; }}
+    Input > .input--cursor {{ background: $accent; color: $bg; }}
+
+    #sidebar {{
+        width: {SIDEBAR_WIDTH};
+        padding-left: 1;
+        background: $bg;
+    }}
+    #sidebar > Static {{
+        border: round $line;
+        border-title-color: $accent;
+        border-title-style: bold;
+        background: $bg;
+        padding: 0 1;
+    }}
+    #status {{ max-height: {STATUS_MAX_HEIGHT}; }}
+    #skills {{ max-height: {SKILLS_MAX_HEIGHT}; }}
+    #tools {{ max-height: {TOOLS_MAX_HEIGHT}; }}
+    #findings {{
+        height: 1fr;
+        min-height: {FINDINGS_MIN_HEIGHT};
+        border: round $line;
+        border-title-color: $accent;
+        border-title-style: bold;
+        background: $bg;
+    }}
+    DataTable {{ background: $bg; color: $ink; }}
+    DataTable > .datatable--header {{ background: $bg; color: $ink; text-style: bold; }}
+    DataTable > .datatable--cursor {{ background: $accent-dark; color: $ink; }}
+
+    #footer {{
+        height: {FOOTER_HEIGHT};
+        background: $bg;
+        padding: 0 1;
+    }}
+    #keys {{ width: 1fr; }}
+    #mode {{ width: auto; }}
+
+    PermissionScreen {{
         align: center middle;
-        background: $surface;
-        border: thick $primary;
-    }
-    .permission-box { width: 86; max-height: 60%; }
-    #ptitle { text-align: center; text-style: bold; }
-    #psummary {
+        background: $bg;
+        border: round $accent;
+    }}
+    .permission-box {{ width: 76; max-height: 60%; }}
+    #ptitle {{ text-align: center; text-style: bold; color: $accent; }}
+    #psummary {{
         margin: 1 0;
         padding: 0 1;
         height: auto;
         max-height: 22;
         overflow-y: auto;
-    }
-    PermissionScreen Horizontal { height: 3; align: center middle; }
+    }}
+    PermissionScreen Horizontal {{ height: 3; align: center middle; }}
     """
 
     BINDINGS = [
@@ -134,19 +225,33 @@ class AgentXTui(App):
     ]
 
     def compose(self) -> ComposeResult:
-        yield Header(show_clock=True)
+        with Horizontal(id="topbar"):
+            yield Static(id="brand")
+            yield Static(id="clock")
         with Horizontal(id="body"):
             with Vertical(id="main"):
                 yield RichLog(id="chat", wrap=True, markup=True, highlight=True)
-                yield Input(placeholder="Ask AgentX… or /help  (F1 help)", id="prompt")
+                with Horizontal(id="promptrow"):
+                    yield Static("❯", id="chev")
+                    yield Input(placeholder="Ask AgentX… or /help  (F1 help)", id="prompt")
             with Vertical(id="sidebar"):
                 yield Static(id="status")
+                yield Static(id="skills")
+                yield Static(id="tools")
                 yield DataTable(id="findings", zebra_stripes=True)
-        yield Footer()
+        with Horizontal(id="footer"):
+            yield Static(id="keys")
+            yield Static(id="mode")
 
     async def on_mount(self) -> None:
         table = self.query_one("#findings", DataTable)
         table.add_columns("Sev", "Title", "Endpoint")
+        self.query_one("#status", Static).border_title = "⛨ Status"
+        self.query_one("#skills", Static).border_title = "◆ Skills"
+        self.query_one("#tools", Static).border_title = "⚙ Tools"
+        table.border_title = "⛁ Findings"
+        self._update_chrome()
+        self._apply_width()
 
         load_local_tools()
         session = session_manager.get_session() or session_manager.create_session("")
@@ -163,14 +268,80 @@ class AgentXTui(App):
 
         await self._mcp_init()
 
-        log = self.query_one("#chat", RichLog)
-        log.write(Panel(escape(BANNER.strip("\n")), title="AgentX", border_style="cyan"))
+        self._write_banner()
         if session.target:
             self._write_system(f"Target: {session.target}")
         self._write_system("Type a request, or /help for commands.")
 
         self._update_status()
         self.query_one("#prompt", Input).focus()
+
+    def on_resize(self) -> None:
+        """Drop the sidebar on narrow terminals so chat keeps the space."""
+        self._apply_width()
+
+    def _apply_width(self) -> None:
+        self.screen.set_class(self.size.width < NARROW_WIDTH, "narrow")
+
+    def _write_banner(self) -> None:
+        """Slim one-line identity: no hero block over the conversation."""
+        log = self.query_one("#chat", RichLog)
+        log.write(
+            Text.assemble(
+                ("⛨ AgentX", f"bold {ACCENT}"),
+                (f" v{__version__}", TEXT),
+                ("  │  ", MUTED),
+                (TAGLINE, MUTED),
+            )
+        )
+        log.write(
+            Text.assemble(
+                ("❯ ", f"bold {ACCENT}"),
+                ("Ask a request or ", TEXT),
+                ("/help", f"bold {ACCENT}"),
+                (" for commands.", MUTED),
+            )
+        )
+
+    def _update_chrome(self) -> None:
+        brand = Text.assemble(
+            ("⛨ ", f"bold {ACCENT}"),
+            ("AgentX", f"bold {ACCENT}"),
+            (f" v{__version__}", TEXT),
+            ("  │  ", MUTED),
+            (TAGLINE, MUTED),
+        )
+        self.query_one("#brand", Static).update(brand)
+        self.update_clock()
+
+        keys = Text()
+        items = [
+            ("F1", "Help"),
+            ("F2", "Findings"),
+            ("F3", "Skills"),
+            ("Ctrl+L", "Clear"),
+            ("Ctrl+Q", "Quit"),
+        ]
+        for i, (key, label) in enumerate(items):
+            keys.append("[", style=ACCENT if key == "F1" else MUTED)
+            keys.append(key, style=f"bold {ACCENT}" if key == "F1" else f"bold {TEXT}")
+            keys.append("] ", style=ACCENT if key == "F1" else MUTED)
+            keys.append(label, style=TEXT)
+            if i < len(items) - 1:
+                keys.append("  │  ", style=MUTED)
+        self.query_one("#keys", Static).update(keys)
+        self.query_one("#mode", Static).update(
+            Text.assemble(
+                (settings.permission_mode.upper(), f"bold {ACCENT}"),
+                ("  ·  ", MUTED),
+                (f"{len(settings.get_enabled_providers())} providers", TEXT),
+            )
+        )
+
+    def update_clock(self) -> None:
+        self.query_one("#clock", Static).update(
+            Text.assemble(("◷ ", MUTED), (datetime.now().strftime("%H:%M:%S"), f"bold {ACCENT}"))
+        )
 
     async def _mcp_init(self) -> None:
         """Connect configured MCP servers and attach the TUI approval prompt."""
@@ -371,13 +542,17 @@ class AgentXTui(App):
     # ------------------------------------------------------------- ui helpers
 
     def _write_user(self, text: str) -> None:
-        self.query_one("#chat", RichLog).write(f"[bold cyan]you[/bold cyan]  {escape(text)}")
+        self.query_one("#chat", RichLog).write(
+            Text.assemble(("you", f"bold {ACCENT}"), ("  ", MUTED), (text, TEXT))
+        )
 
     def _write_agent(self, text: str) -> None:
-        self.query_one("#chat", RichLog).write(Markdown(text))
+        self.query_one("#chat", RichLog).write(Markdown(text, style=TEXT))
 
     def _write_system(self, text: str) -> None:
-        self.query_one("#chat", RichLog).write(f"[dim]{text}[/dim]")
+        for old, new in _MARKUP_REMAP.items():
+            text = text.replace(old, new)
+        self.query_one("#chat", RichLog).write(f"[{MUTED}]{text}[/]")
 
     def _status_text(self) -> str:
         session = session_manager.get_session()
@@ -398,7 +573,7 @@ class AgentXTui(App):
     def _update_status(self) -> None:
         session = session_manager.get_session()
         table = Table.grid(padding=(0, 1))
-        table.add_column(style="bold cyan")
+        table.add_column(style=f"bold {ACCENT}")
         table.add_column()
 
         if session:
@@ -422,10 +597,40 @@ class AgentXTui(App):
             f"{mcp_manager.server_count} servers · {mcp_manager.tool_count} tools",
         )
         table.add_row("Auto", "on" if orchestrator.auto_execute else "off")
-        self.query_one("#status", Static).update(Panel(table, title="Status"))
+        self.query_one("#status", Static).update(
+            Panel(table, title="Status", border_style=BORDER)
+        )
+        self._refresh_side_panels()
 
         if session:
             self._refresh_findings()
+
+    def _refresh_side_panels(self) -> None:
+        """Keep the compact skills/tools panels in sync with the session."""
+        skill_registry.load_skill_configs()
+        discovered = sorted(skill_registry.discover_skills())
+        enabled = set(skill_registry.get_enabled_skills())
+        names = [name for name in discovered if not enabled or name in enabled]
+        shown = names[:SKILLS_PREVIEW]
+        skills = Text()
+        skills.append(f"{len(names)} skills\n", style=f"bold {ACCENT}")
+        for name in shown:
+            skills.append(f"• {name}\n", style=TEXT)
+        skills.append(
+            f"+{len(names) - len(shown)} more" if len(names) > len(shown) else "all loaded",
+            style=MUTED,
+        )
+        self.query_one("#skills", Static).update(Panel(skills, border_style=BORDER))
+
+        tools = Text.assemble(
+            ("MCP    ", MUTED),
+            (f"{mcp_manager.server_count} servers · {mcp_manager.tool_count} tools\n", TEXT),
+            ("Local  ", MUTED),
+            (f"{len(load_local_tools())} tools\n", TEXT),
+            ("Gate   ", MUTED),
+            (settings.permission_mode, f"bold {ACCENT}"),
+        )
+        self.query_one("#tools", Static).update(Panel(tools, border_style=BORDER))
 
     def _refresh_findings(self, severity: str | None = None) -> None:
         table = self.query_one("#findings", DataTable)
