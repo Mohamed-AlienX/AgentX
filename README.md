@@ -230,7 +230,7 @@ The TUI has the same slash commands in a full-screen layout, with a live status 
 
 
 <p align="center">
-  <img src="docs/images/Annotation 2026-11-20 153739.png" alt="AgentX TUI" width="100%">
+  <img src="docs/images/Annotation 2026-11-29 120057.png" alt="AgentX TUI" width="100%">
 </p>
 
 ---
