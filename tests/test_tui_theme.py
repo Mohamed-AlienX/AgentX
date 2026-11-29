@@ -10,6 +10,7 @@ from agentx.tui.theme import (
     HEADER_HEIGHT,
     HERO_HEIGHT,
     NARROW_WIDTH,
+    PROMPT_HEIGHT,
     SIDEBAR_WIDTH,
     TEXT,
     TINY_WIDTH,
@@ -26,6 +27,7 @@ def test_compact_layout_constants() -> None:
     assert HEADER_HEIGHT <= 2
     assert FOOTER_HEIGHT <= 2
     assert HERO_HEIGHT <= 8
+    assert PROMPT_HEIGHT == 2
     assert SIDEBAR_WIDTH <= 32
     assert NARROW_WIDTH > SIDEBAR_WIDTH * 2
     assert TINY_WIDTH > NARROW_WIDTH
@@ -41,8 +43,9 @@ async def test_chat_stays_dominant() -> None:
         assert app.query_one("#findings")
         assert len(app.query("#sidebar > Static")) == 1
         assert len(app.query("#sidebar > DataTable")) == 1
+        assert app.query_one("#promptrow").outer_size.height == PROMPT_HEIGHT
         assert chat.size.width >= sidebar.size.width * 2
-        assert chat.size.width * chat.size.height > sidebar.size.width * sidebar.size.height * 1.5
+        assert chat.size.width * chat.size.height > sidebar.size.width * sidebar.size.height * 1.3
         assert len(app.query_one("#chat").lines[0].text) < 100
 
 

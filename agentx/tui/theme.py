@@ -31,7 +31,7 @@ SEVERITY_COLORS = {
 # Compact geometry (rows/columns), kept in one place for tests and CSS.
 HEADER_HEIGHT = 1
 FOOTER_HEIGHT = 1
-PROMPT_HEIGHT = 1
+PROMPT_HEIGHT = 2
 SIDEBAR_WIDTH = 30
 STATUS_MAX_HEIGHT = 11
 SKILLS_MAX_HEIGHT = 7

@@ -181,7 +181,12 @@ class AgentXTui(App):
         scrollbar-color: $mute;
         scrollbar-color-hover: $accent;
     }}
-    #promptrow {{ height: {PROMPT_HEIGHT}; padding: 0 1; }}
+    #promptrow {{
+        height: {PROMPT_HEIGHT};
+        padding: 0 1;
+        border-bottom: solid $accent;
+        background: $bg;
+    }}
     #chev {{ width: 2; color: $accent; text-style: bold; }}
     #prompt {{
         height: 1;
