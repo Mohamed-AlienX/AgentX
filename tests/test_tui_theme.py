@@ -8,9 +8,11 @@ from agentx.tui.theme import (
     BORDER,
     FOOTER_HEIGHT,
     HEADER_HEIGHT,
+    HERO_HEIGHT,
     NARROW_WIDTH,
     SIDEBAR_WIDTH,
     TEXT,
+    TINY_WIDTH,
 )
 
 
@@ -23,8 +25,10 @@ def test_reference_palette() -> None:
 def test_compact_layout_constants() -> None:
     assert HEADER_HEIGHT <= 2
     assert FOOTER_HEIGHT <= 2
+    assert HERO_HEIGHT <= 7
     assert SIDEBAR_WIDTH <= 32
     assert NARROW_WIDTH > SIDEBAR_WIDTH * 2
+    assert TINY_WIDTH > NARROW_WIDTH
 
 
 async def test_chat_stays_dominant() -> None:
@@ -36,8 +40,19 @@ async def test_chat_stays_dominant() -> None:
         assert app.query_one("#skills")
         assert app.query_one("#tools")
         assert chat.size.width >= sidebar.size.width * 2
-        assert chat.size.width * chat.size.height > sidebar.size.width * sidebar.size.height * 2
+        assert chat.size.width * chat.size.height > sidebar.size.width * sidebar.size.height * 1.5
         assert len(app.query_one("#chat").lines[0].text) < 100
+
+
+async def test_hero_box_is_compact_and_titled() -> None:
+    app = AgentXTui()
+    async with app.run_test(size=(100, 30)) as pilot:
+        await pilot.pause()
+        hero = app.query_one("#hero")
+        assert hero.display is True
+        assert hero.border_title == "AgentX"
+        assert hero.size.height == HERO_HEIGHT - 2
+        assert hero.size.height < app.query_one("#chat").size.height
 
 
 async def test_sidebar_hides_on_narrow_terminals() -> None:
@@ -47,3 +62,10 @@ async def test_sidebar_hides_on_narrow_terminals() -> None:
         sidebar = app.query_one("#sidebar")
         assert sidebar.display is False
         assert app.query_one("#chat").size.width > 40
+
+
+async def test_hero_hides_on_tiny_terminals() -> None:
+    app = AgentXTui()
+    async with app.run_test(size=(TINY_WIDTH - 10, 24)) as pilot:
+        await pilot.pause()
+        assert app.query_one("#hero").display is False

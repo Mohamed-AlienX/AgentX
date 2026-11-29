@@ -37,6 +37,7 @@ from agentx.tui.theme import (
     FINDINGS_MIN_HEIGHT,
     FOOTER_HEIGHT,
     HEADER_HEIGHT,
+    HERO_HEIGHT,
     MUTED,
     NARROW_WIDTH,
     PROMPT_HEIGHT,
@@ -45,10 +46,22 @@ from agentx.tui.theme import (
     SKILLS_PREVIEW,
     STATUS_MAX_HEIGHT,
     TEXT,
+    TINY_WIDTH,
     TOOLS_MAX_HEIGHT,
 )
 
 TAGLINE = "PENTEST  •  BUG BOUNTY  •  CYBER SECURITY"
+
+# Compact hero: a four-row block wordmark so the conversation keeps the screen.
+_HERO_GLYPHS = {
+    "A": (" ████  ", "██  ██ ", "██████ ", "██  ██ "),
+    "G": (" ████  ", "██     ", "██ ███ ", " ████  "),
+    "E": ("██████ ", "██     ", "████   ", "██████ "),
+    "N": ("██  ██ ", "███ ██ ", "██ ███ ", "██  ██ "),
+    "T": ("███████", "   █   ", "   █   ", "   █   "),
+    "X": ("██  ██ ", " ████  ", " ████  ", "██  ██ "),
+}
+HERO_LOGO = tuple(" ".join(_HERO_GLYPHS[ch][row] for ch in "AGENTX") for row in range(4))
 
 # Keep legacy markup in command output, but repaint it with the reference palette.
 _MARKUP_REMAP = {
@@ -142,6 +155,18 @@ class AgentXTui(App):
 
     #body {{ height: 1fr; }}
     #main {{ width: 1fr; }}
+    #hero {{
+        height: {HERO_HEIGHT};
+        margin: 0 1;
+        background: $bg;
+        border: round $line;
+        border-title-color: $accent;
+        border-title-style: bold;
+        border-subtitle-color: $mute;
+        border-subtitle-align: center;
+        content-align: center middle;
+    }}
+    Screen.tiny #hero {{ display: none; }}
     #chat {{
         height: 1fr;
         background: $bg;
@@ -230,6 +255,7 @@ class AgentXTui(App):
             yield Static(id="clock")
         with Horizontal(id="body"):
             with Vertical(id="main"):
+                yield Static(id="hero")
                 yield RichLog(id="chat", wrap=True, markup=True, highlight=True)
                 with Horizontal(id="promptrow"):
                     yield Static("❯", id="chev")
@@ -249,6 +275,10 @@ class AgentXTui(App):
         self.query_one("#status", Static).border_title = "⛨ Status"
         self.query_one("#skills", Static).border_title = "◆ Skills"
         self.query_one("#tools", Static).border_title = "⚙ Tools"
+        hero = self.query_one("#hero", Static)
+        hero.border_title = "AgentX"
+        hero.border_subtitle = TAGLINE
+        hero.update(self._hero_text())
         table.border_title = "⛁ Findings"
         self._update_chrome()
         self._apply_width()
@@ -282,18 +312,15 @@ class AgentXTui(App):
 
     def _apply_width(self) -> None:
         self.screen.set_class(self.size.width < NARROW_WIDTH, "narrow")
+        self.screen.set_class(self.size.width < TINY_WIDTH, "tiny")
+
+    def _hero_text(self) -> Text:
+        """Centred wordmark inside the hero box."""
+        return Text("\n".join(HERO_LOGO), style=f"bold {TEXT}", justify="center")
 
     def _write_banner(self) -> None:
-        """Slim one-line identity: no hero block over the conversation."""
+        """Identity lives in the hero box; the log opens with a hint line."""
         log = self.query_one("#chat", RichLog)
-        log.write(
-            Text.assemble(
-                ("⛨ AgentX", f"bold {ACCENT}"),
-                (f" v{__version__}", TEXT),
-                ("  │  ", MUTED),
-                (TAGLINE, MUTED),
-            )
-        )
         log.write(
             Text.assemble(
                 ("❯ ", f"bold {ACCENT}"),
@@ -597,9 +624,7 @@ class AgentXTui(App):
             f"{mcp_manager.server_count} servers · {mcp_manager.tool_count} tools",
         )
         table.add_row("Auto", "on" if orchestrator.auto_execute else "off")
-        self.query_one("#status", Static).update(
-            Panel(table, title="Status", border_style=BORDER)
-        )
+        self.query_one("#status", Static).update(Panel(table, title="Status", border_style=BORDER))
         self._refresh_side_panels()
 
         if session:

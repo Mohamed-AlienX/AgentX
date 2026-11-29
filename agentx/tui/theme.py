@@ -39,6 +39,8 @@ TOOLS_MAX_HEIGHT = 6
 FINDINGS_MIN_HEIGHT = 6
 SKILLS_PREVIEW = 4
 NARROW_WIDTH = 76
+HERO_HEIGHT = 6
+TINY_WIDTH = 78
 
 __all__ = [
     "ACCENT",
@@ -49,6 +51,7 @@ __all__ = [
     "FINDINGS_MIN_HEIGHT",
     "FOOTER_HEIGHT",
     "HEADER_HEIGHT",
+    "HERO_HEIGHT",
     "INFO_BLUE",
     "MUTED",
     "NARROW_WIDTH",
@@ -61,5 +64,6 @@ __all__ = [
     "SURFACE",
     "SURFACE_ALT",
     "TEXT",
+    "TINY_WIDTH",
     "TOOLS_MAX_HEIGHT",
 ]
