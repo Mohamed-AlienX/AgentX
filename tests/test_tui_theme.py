@@ -25,7 +25,7 @@ def test_reference_palette() -> None:
 def test_compact_layout_constants() -> None:
     assert HEADER_HEIGHT <= 2
     assert FOOTER_HEIGHT <= 2
-    assert HERO_HEIGHT <= 7
+    assert HERO_HEIGHT <= 8
     assert SIDEBAR_WIDTH <= 32
     assert NARROW_WIDTH > SIDEBAR_WIDTH * 2
     assert TINY_WIDTH > NARROW_WIDTH
@@ -37,8 +37,10 @@ async def test_chat_stays_dominant() -> None:
         await pilot.pause()
         chat = app.query_one("#chat")
         sidebar = app.query_one("#sidebar")
-        assert app.query_one("#skills")
-        assert app.query_one("#tools")
+        assert app.query_one("#status")
+        assert app.query_one("#findings")
+        assert len(app.query("#sidebar > Static")) == 1
+        assert len(app.query("#sidebar > DataTable")) == 1
         assert chat.size.width >= sidebar.size.width * 2
         assert chat.size.width * chat.size.height > sidebar.size.width * sidebar.size.height * 1.5
         assert len(app.query_one("#chat").lines[0].text) < 100

@@ -290,7 +290,7 @@ async def test_status_findings_and_validate(hermetic: dict[str, str]) -> None:
         await _flush(app, pilot)
         table = app.query_one("#findings", DataTable)
         assert table.row_count == 2
-        rows = {tuple(table.get_row_at(i)) for i in range(table.row_count)}
+        rows = {tuple(str(cell) for cell in table.get_row_at(i)) for i in range(table.row_count)}
         assert ("HIGH", "Reflected XSS in search", "/search") in rows
         assert ("MEDIUM", "Open redirect", "/next") in rows
         assert "Findings: 2" in _chat(app)
@@ -298,7 +298,7 @@ async def test_status_findings_and_validate(hermetic: dict[str, str]) -> None:
         await app._handle_slash("/findings high")
         await _flush(app, pilot)
         assert table.row_count == 1
-        assert table.get_row_at(0)[0] == "HIGH"
+        assert str(table.get_row_at(0)[0]) == "HIGH"
 
         await app._handle_slash("/validate")
         await _flush(app, pilot)

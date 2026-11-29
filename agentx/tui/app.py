@@ -7,7 +7,6 @@ from datetime import datetime
 
 from rich.markdown import Markdown
 from rich.markup import escape
-from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 from textual import work
@@ -41,27 +40,33 @@ from agentx.tui.theme import (
     MUTED,
     NARROW_WIDTH,
     PROMPT_HEIGHT,
+    SEVERITY_COLORS,
     SIDEBAR_WIDTH,
-    SKILLS_MAX_HEIGHT,
-    SKILLS_PREVIEW,
     STATUS_MAX_HEIGHT,
     TEXT,
     TINY_WIDTH,
-    TOOLS_MAX_HEIGHT,
 )
 
 TAGLINE = "PENTEST  •  BUG BOUNTY  •  CYBER SECURITY"
 
-# Compact hero: a four-row block wordmark so the conversation keeps the screen.
-_HERO_GLYPHS = {
-    "A": (" ████  ", "██  ██ ", "██████ ", "██  ██ "),
-    "G": (" ████  ", "██     ", "██ ███ ", " ████  "),
-    "E": ("██████ ", "██     ", "████   ", "██████ "),
-    "N": ("██  ██ ", "███ ██ ", "██ ███ ", "██  ██ "),
-    "T": ("███████", "   █   ", "   █   ", "   █   "),
-    "X": ("██  ██ ", " ████  ", " ████  ", "██  ██ "),
-}
-HERO_LOGO = tuple(" ".join(_HERO_GLYPHS[ch][row] for ch in "AGENTX") for row in range(4))
+# AgentX wordmark in the reference's figlet style: "Agent" in white, "X" in red.
+AGENT_ART = (
+    r"    ___                    __ ",
+    r"   /   | ____ ____  ____  / /_",
+    r"  / /| |/ __ `/ _ \/ __ \/ __/",
+    r" / ___ / /_/ /  __/ / / / /_  ",
+    r"/_/  |_\__, /\___/_/ /_/\__/  ",
+    r"      /____/                  ",
+)
+X_ART = (
+    r"   _  __",
+    r"  | |/ /",
+    r"  |   / ",
+    r" /   |  ",
+    r"/_/|_|  ",
+    r"        ",
+)
+HERO_LOGO = tuple(zip(AGENT_ART, X_ART, strict=True))
 
 # Keep legacy markup in command output, but repaint it with the reference palette.
 _MARKUP_REMAP = {
@@ -202,8 +207,6 @@ class AgentXTui(App):
         padding: 0 1;
     }}
     #status {{ max-height: {STATUS_MAX_HEIGHT}; }}
-    #skills {{ max-height: {SKILLS_MAX_HEIGHT}; }}
-    #tools {{ max-height: {TOOLS_MAX_HEIGHT}; }}
     #findings {{
         height: 1fr;
         min-height: {FINDINGS_MIN_HEIGHT};
@@ -262,8 +265,6 @@ class AgentXTui(App):
                     yield Input(placeholder="Ask AgentX… or /help  (F1 help)", id="prompt")
             with Vertical(id="sidebar"):
                 yield Static(id="status")
-                yield Static(id="skills")
-                yield Static(id="tools")
                 yield DataTable(id="findings", zebra_stripes=True)
         with Horizontal(id="footer"):
             yield Static(id="keys")
@@ -273,8 +274,6 @@ class AgentXTui(App):
         table = self.query_one("#findings", DataTable)
         table.add_columns("Sev", "Title", "Endpoint")
         self.query_one("#status", Static).border_title = "⛨ Status"
-        self.query_one("#skills", Static).border_title = "◆ Skills"
-        self.query_one("#tools", Static).border_title = "⚙ Tools"
         hero = self.query_one("#hero", Static)
         hero.border_title = "AgentX"
         hero.border_subtitle = TAGLINE
@@ -315,8 +314,15 @@ class AgentXTui(App):
         self.screen.set_class(self.size.width < TINY_WIDTH, "tiny")
 
     def _hero_text(self) -> Text:
-        """Centred wordmark inside the hero box."""
-        return Text("\n".join(HERO_LOGO), style=f"bold {TEXT}", justify="center")
+        """Centred AgentX wordmark inside the hero box."""
+        text = Text(justify="center")
+        for index, (agent, x) in enumerate(HERO_LOGO):
+            if index:
+                text.append("\n")
+            text.append(agent, style=f"bold {TEXT}")
+            text.append("  ")
+            text.append(x, style=f"bold {ACCENT}")
+        return text
 
     def _write_banner(self) -> None:
         """Identity lives in the hero box; the log opens with a hint line."""
@@ -600,62 +606,41 @@ class AgentXTui(App):
     def _update_status(self) -> None:
         session = session_manager.get_session()
         table = Table.grid(padding=(0, 1))
-        table.add_column(style=f"bold {ACCENT}")
+        table.add_column(style=f"bold {ACCENT}", width=1)
+        table.add_column(style=MUTED)
+        table.add_column(style=MUTED, width=1)
         table.add_column()
 
+        rows: list[tuple[str, str, str]] = []
         if session:
             findings = session.get_findings()
             protected = sum(1 for f in findings if f.validated)
-            table.add_row("Session", session.id)
-            table.add_row("Target", session.target or "(unset)")
-            table.add_row("Phase", session.current_phase)
-            table.add_row("Findings", f"{len(findings)}  ({protected} validated)")
-            table.add_row(
-                "Skills done",
-                str(len(session.completed_skills)),
+            rows.extend(
+                [
+                    ("◉", "Session", session.id),
+                    ("◎", "Target", session.target or "(unset)"),
+                    ("≡", "Phase", session.current_phase),
+                    ("✔", "Findings", f"{len(findings)} ({protected} validated)"),
+                    ("✗", "Skills done", str(len(session.completed_skills))),
+                ]
             )
-
-        table.add_row(
-            "Providers",
-            str(len(settings.get_enabled_providers())) + " enabled",
+        rows.extend(
+            [
+                ("◇", "Providers", f"{len(settings.get_enabled_providers())} enabled"),
+                (
+                    "⚙",
+                    "MCP",
+                    f"{mcp_manager.server_count} servers · {mcp_manager.tool_count} tools",
+                ),
+                ("⚡", "Auto", "on" if orchestrator.auto_execute else "off"),
+            ]
         )
-        table.add_row(
-            "MCP",
-            f"{mcp_manager.server_count} servers · {mcp_manager.tool_count} tools",
-        )
-        table.add_row("Auto", "on" if orchestrator.auto_execute else "off")
-        self.query_one("#status", Static).update(Panel(table, title="Status", border_style=BORDER))
-        self._refresh_side_panels()
+        for icon, label, value in rows:
+            table.add_row(icon, label, ":", value)
+        self.query_one("#status", Static).update(table)
 
         if session:
             self._refresh_findings()
-
-    def _refresh_side_panels(self) -> None:
-        """Keep the compact skills/tools panels in sync with the session."""
-        skill_registry.load_skill_configs()
-        discovered = sorted(skill_registry.discover_skills())
-        enabled = set(skill_registry.get_enabled_skills())
-        names = [name for name in discovered if not enabled or name in enabled]
-        shown = names[:SKILLS_PREVIEW]
-        skills = Text()
-        skills.append(f"{len(names)} skills\n", style=f"bold {ACCENT}")
-        for name in shown:
-            skills.append(f"• {name}\n", style=TEXT)
-        skills.append(
-            f"+{len(names) - len(shown)} more" if len(names) > len(shown) else "all loaded",
-            style=MUTED,
-        )
-        self.query_one("#skills", Static).update(Panel(skills, border_style=BORDER))
-
-        tools = Text.assemble(
-            ("MCP    ", MUTED),
-            (f"{mcp_manager.server_count} servers · {mcp_manager.tool_count} tools\n", TEXT),
-            ("Local  ", MUTED),
-            (f"{len(load_local_tools())} tools\n", TEXT),
-            ("Gate   ", MUTED),
-            (settings.permission_mode, f"bold {ACCENT}"),
-        )
-        self.query_one("#tools", Static).update(Panel(tools, border_style=BORDER))
 
     def _refresh_findings(self, severity: str | None = None) -> None:
         table = self.query_one("#findings", DataTable)
@@ -665,7 +650,16 @@ class AgentXTui(App):
             return
         findings = session.get_findings(severity)
         for f in findings:
-            table.add_row(f.severity[:8], f.title[:44], f.endpoint[:30])
+            sev = f.severity[:8]
+            style = next(
+                (value for key, value in SEVERITY_COLORS.items() if sev.upper().startswith(key)),
+                TEXT,
+            )
+            table.add_row(
+                Text(sev, style=style),
+                Text(f.title[:44], style=TEXT),
+                Text(f.endpoint[:30], style=MUTED),
+            )
 
     def _show_skills(self, filter_text: str) -> None:
         skill_registry.load_skill_configs()
